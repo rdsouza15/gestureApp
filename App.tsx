@@ -5,7 +5,7 @@
  * @format
  */
 
-import React from 'react';
+import React, { useRef, useCallback, useState } from 'react';
 import type {PropsWithChildren} from 'react';
 import {
   SafeAreaView,
@@ -16,6 +16,8 @@ import {
   useColorScheme,
   View,
 } from 'react-native';
+
+import CameraView from './src/components/CameraView';
 
 import {
   Colors,
@@ -28,6 +30,24 @@ import {
 type SectionProps = PropsWithChildren<{
   title: string;
 }>;
+
+// Types for landmark data
+interface Landmark {
+  x: number;
+  y: number;
+  z: number;
+}
+
+interface FrameLandmarks {
+  face?: Landmark[];
+  left?: Landmark[];
+  right?: Landmark[];
+}
+
+interface GestureFrame {
+  landmarks: FrameLandmarks;
+  timestamp: number;
+}
 
 function Section({children, title}: SectionProps): React.JSX.Element {
   const isDarkMode = useColorScheme() === 'dark';
@@ -57,10 +77,33 @@ function Section({children, title}: SectionProps): React.JSX.Element {
 
 function App(): React.JSX.Element {
   const isDarkMode = useColorScheme() === 'dark';
+  const [isRecording, setIsRecording] = useState(false);
+  const [frameCount, setFrameCount] = useState(0);
+
+  const framesBuffer = useRef<GestureFrame[]>([]);
 
   const backgroundStyle = {
     backgroundColor: isDarkMode ? Colors.darker : Colors.lighter,
   };
+
+  const handleLandmarksDetected = useCallback((landmarks: FrameLandmarks) => {
+  //   console.log("HandleLandmarks", landmarks);
+  // }, [isRecording]);
+    if (!isRecording) return;
+
+    const frame: GestureFrame = {
+      landmarks,
+      timestamp: Date.now()
+    };
+
+    framesBuffer.current.push(frame);
+    setFrameCount(framesBuffer.current.length);
+
+    // If we have enough frames, run inference
+    if (framesBuffer.current.length >= 30) {
+      // runInference();
+    }
+  }, [isRecording]);
 
   return (
     <SafeAreaView style={backgroundStyle}>
@@ -72,7 +115,11 @@ function App(): React.JSX.Element {
         contentInsetAdjustmentBehavior="automatic"
         style={backgroundStyle}>
         <Header />
-        <View
+        {/* Camera View */}
+        <View style={styles.cameraWrapper}>
+          <CameraView onLandmarksDetected={handleLandmarksDetected} />
+        </View>
+        {/* <View
           style={{
             backgroundColor: isDarkMode ? Colors.black : Colors.white,
           }}>
@@ -90,7 +137,7 @@ function App(): React.JSX.Element {
             Read the docs to discover what to do next:
           </Section>
           <LearnMoreLinks />
-        </View>
+        </View> */}
       </ScrollView>
     </SafeAreaView>
   );
@@ -112,6 +159,12 @@ const styles = StyleSheet.create({
   },
   highlight: {
     fontWeight: '700',
+  },
+  cameraWrapper: {
+    flex: 1,
+    marginHorizontal: 10,
+    borderRadius: 12,
+    overflow: 'hidden'
   },
 });
 
