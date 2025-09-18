@@ -6,11 +6,42 @@ import {
   useCameraDevice,
   CameraPermissionStatus,
 } from 'react-native-vision-camera';
+import { Tensor } from "onnxruntime-react-native";
+import { loadModel } from "../inference/onnxModel";
 import { getMockLandmarks } from "../utils/landmarks"; // placeholder or real processor
 // Remove: useFrameProcessor, useSharedValue, runOnJS imports
 
 interface CameraViewProps { 
   onLandmarksDetected: (landmarks: any) => void;
+}
+
+export async function runOnnxInference(inputData: number[][]): Promise<any> {
+  const session = await loadModel();
+  
+  // const tensor = new Tensor
+  // Create tensor with correct shape [1, 30, 1530]
+  const tensor = new Tensor('float32', Float32Array.from(inputData), [1, 30, 1530]);
+
+  const output = await session.run({ input: tensor });
+  const firstKey = Object.keys(output)[0];
+  return output[firstKey].data;
+}
+
+export async function createTestGestureData() {
+  // Create dummy gesture data that matches your model's expectations
+  const numFrames = 30;
+  const featuresPerFrame = 1530;
+  const totalFeatures = numFrames * featuresPerFrame;
+  
+  // Create dummy data - in real use, this would come from your gesture detection
+  const dummyGestureData = new Array(totalFeatures).fill(0).map(() => Math.random() * 0.1);
+  
+  console.log("Created test gesture data:");
+  console.log("Total elements:", dummyGestureData.length);
+  console.log("Frames:", numFrames);
+  console.log("Features per frame:", featuresPerFrame);
+  
+  return dummyGestureData;
 }
 
 export default function CameraView({ onLandmarksDetected }: CameraViewProps) {
@@ -41,8 +72,37 @@ export default function CameraView({ onLandmarksDetected }: CameraViewProps) {
     try {
       setIsProcessing(true);
       
+      // const inputArray = [[0.1, 0.2, 0.3, 0.4]]; 
+      const inputArray = await createTestGestureData();
+
+      // Your model expects: [batch_size=1, seq_len=30, feat_dim=1530]
+      const expectedBatchSize = 1;
+      const expectedSeqLen = 30;
+      const expectedFeatDim = 1530;
+      const totalExpectedElements = expectedBatchSize * expectedSeqLen * expectedFeatDim; // 45,900
+      
+      console.log("Model expects shape: [1, 30, 1530]");
+      console.log("Total expected elements:", totalExpectedElements);
+      console.log("Your input length:", inputArray.length);
+      
+      let processedInput;
+      
+      if (inputArray.length === totalExpectedElements) {
+        // Perfect match
+        processedInput = inputArray;
+      } else if (inputArray.length < totalExpectedElements) {
+        // Pad with zeros (most likely scenario)
+        processedInput = [...inputArray, ...new Array(totalExpectedElements - inputArray.length).fill(0)];
+        console.log(`Padded input from ${inputArray.length} to ${totalExpectedElements}`);
+      } else {
+        // Truncate (unlikely but handle it)
+        processedInput = inputArray.slice(0, totalExpectedElements);
+        console.log(`Truncated input from ${inputArray.length} to ${totalExpectedElements}`);
+      }
+      
       // Generate mock landmarks (simulate real processing)
-      const landmarks = await getMockLandmarks();
+      // const landmarks = await getMockLandmarks();
+      const landmarks = await runOnnxInference(processedInput);
       onLandmarksDetected(landmarks);
       
     } catch (error) {
