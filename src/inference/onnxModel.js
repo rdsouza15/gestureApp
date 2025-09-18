@@ -22,6 +22,7 @@ export async function loadModel() {
 
   try {
     const modelAsset = resolveAssetSource(require('../assets/gesture_model.onnx'));
+    console.log("modelAsset: ", modelAsset);
     const modelUri = Platform.OS === 'ios' ? modelAsset.uri : `file://${modelAsset.uri}`;
 
     console.log("Loading ONNX model from:", modelUri);
