@@ -5,6 +5,7 @@
  * @format
  */
 
+import 'react-native-worklets-core';
 import React, { useRef, useCallback, useState } from 'react';
 import type {PropsWithChildren} from 'react';
 import {
