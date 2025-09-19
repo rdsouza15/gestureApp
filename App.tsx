@@ -50,6 +50,7 @@ interface GestureFrame {
   timestamp: number;
 }
 
+
 function Section({children, title}: SectionProps): React.JSX.Element {
   const isDarkMode = useColorScheme() === 'dark';
   return (
